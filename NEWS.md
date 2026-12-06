@@ -1,4 +1,4 @@
-# flowr (development version)
+# flowr 0.2.16
 
 * Targets flowR 2.17.21 (from 2.17.9); the shipped `inst/flowr-js` bundle is
   rebuilt accordingly.
