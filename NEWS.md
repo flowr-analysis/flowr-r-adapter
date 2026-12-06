@@ -1,3 +1,30 @@
+# flowr (development version)
+
+* Targets flowR 2.17.21 (from 2.17.9); the shipped `inst/flowr-js` bundle is
+  rebuilt accordingly.
+* New `flowr_notebook()` checks in which order the cells of a notebook run
+  (R Markdown, Quarto, Jupyter with an R kernel, Sweave, and `# %%` scripts),
+  built on flowR's `cell-order` query: what each cell reads and binds, whether
+  the notebook runs top to bottom and which cells fail there, order hazards,
+  and the orders that do run every cell (with their count). Cells are numbered
+  from 1 and labelled with their chunk labels. Given the order a live session
+  ran the cells in (`ran`) and the cells edited since (`edited`), it marks
+  which results are stale and what running each cell next would do (`safe`,
+  `strands`, `blocked`, `ran`); for a `.ipynb` the run history comes from its
+  recorded execution counts. `changed` asks which cells a change affects, and
+  `folder =` orders the scripts of a project instead.
+* `flowr_lint()` gives readable messages for the linter rules new since flowR
+  2.17.10: `notebook-cell-order` (a cell reads what only a later cell
+  provides), `project-entry-point` (scripts depend on each other but nothing
+  runs them) and `autoload-files` (code R runs on start-up, such as a
+  `.Rprofile`). `flowr_lint_fix()` applies the `notebook-cell-order` quick fix,
+  which reorders the cells of a notebook so it runs top to bottom.
+* `flowr_lint_fix()` says when a quick fix overlapped another one and was
+  skipped (run it again to apply it), rather than dropping it silently, and
+  applies a fix that two findings share only once.
+* `?query` documents the `cell-order` and `aliases` queries, and that a
+  list argument of length one needs `I()` to stay an array.
+
 # flowr 0.2.15
 
 * Targets flowR 2.17.9 (from 2.16.7); the shipped `inst/flowr-js` bundle is

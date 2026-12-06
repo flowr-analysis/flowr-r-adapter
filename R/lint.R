@@ -52,12 +52,52 @@
                                            .flowr_lint_clone_of(x$clone, x$loc), x$algorithm %||% "?",
                                            as.numeric(x$similarity %||% NA)),
     "interactive-functions"      = sprintf("`%s` only works in an interactive session", x[["function"]] %||% "?"),
+    # flowR 2.17.10+: notebooks, projects and autoload files
+    "notebook-cell-order"        = .flowr_lint_cell_order(x),
+    "project-entry-point"        = .flowr_lint_entry_point(x),
+    "autoload-files"             = sprintf("`%s` runs automatically whenever R starts here; check what it does",
+                                           basename(as.character(x$filePath %||% "?"))),
     NULL
   )
   if (!is.null(msg)) {
     return(msg)
   }
   .flowr_lint_fields(rule, x)
+}
+
+# notebook-cell-order: a cell reads what only a cell further down provides.
+.flowr_lint_cell_order <- function(x) {
+  cell <- as.integer(x$cell %||% -1L) + 1L
+  cells <- as.integer(unlist(x$providers %||% list())) + 1L
+  at <- as.integer(unlist(x$providedAt %||% list()))
+  below <- length(cells) > 0 && all(cells > cell)
+  where <- if (length(cells)) {
+    paste(sprintf("cell %d%s", cells, if (length(at) == length(cells)) sprintf(" (line %d)", at) else ""),
+          collapse = " or ")
+  } else {
+    "a later cell"
+  }
+  what <- switch(as.character(x$resource %||% "variable"),
+    package = sprintf("calls `%s`, whose package only", x$name %||% "?"),
+    file = sprintf("reads file `%s`, which only", x$name %||% "?"),
+    state = sprintf("depends on `%s`, which only", x$name %||% "?"),
+    sprintf("reads `%s`, which only", x$name %||% "?"))
+  if (below || !isTRUE(x$providerFails)) {
+    msg <- sprintf("cell %d %s %s%s provides, so the notebook does not run top to bottom",
+                   cell, what, where, if (below) " further down" else "")
+    if (isTRUE(x$providerFails)) msg <- paste0(msg, " (a cell above that binds it fails itself)")
+    return(msg)
+  }
+  sprintf("cell %d %s %s provides, but that cell fails when the notebook runs top to bottom",
+          cell, what, where)
+}
+
+# project-entry-point: scripts depend on each other but nothing runs them.
+.flowr_lint_entry_point <- function(x) {
+  files <- basename(as.character(unlist(x$files %||% list())))
+  sprintf("the scripts %s depend on each other, but no entry file runs them%s; add a main.R that sources them in this order",
+          paste(files, collapse = ", "),
+          if (isTRUE(x$runs)) "" else " (and no order of them works)")
 }
 
 # A finding's message plus flowR's advice/detail, when it gave one.
@@ -419,20 +459,41 @@ as.data.frame.flowr_lints <- function(x, ...) {
   s <- text
   guard <- Inf
   applied <- 0L
+  skipped <- 0L
+  done <- character(0)
   for (sp in spans) {
-    if (sp$end >= guard) next                  # overlaps a later edit; skip
+    key <- paste(sp$start, sp$end, sp$rep)
+    if (key %in% done) next                    # the same edit twice (one fix, two findings)
+    if (sp$end >= guard) {                     # overlaps a later edit; skip
+      skipped <- skipped + 1L
+      next
+    }
     if (identical(substr(s, sp$start, sp$end), sp$rep)) next  # no-op fix; ignore
+    done <- c(done, key)
     s <- paste0(substr(s, 1L, sp$start - 1L), sp$rep, substr(s, sp$end + 1L, nchar(s)))
     guard <- sp$start
     applied <- applied + 1L
   }
-  list(text = s, applied = applied)
+  list(text = s, applied = applied, skipped = skipped)
+}
+
+# Tell the user about fixes that overlapped others and were left for a re-run
+# (e.g. a notebook-cell-order reorder spanning cells another fix changed).
+.flowr_note_skipped <- function(skipped) {
+  if (skipped > 0L && !isTRUE(flowr_option("quiet"))) {
+    message("[flowr] ", skipped, " quick fix", if (skipped == 1L) "" else "es",
+            " overlapped another and ", if (skipped == 1L) "was" else "were",
+            " skipped; run flowr_lint_fix() again to apply ",
+            if (skipped == 1L) "it" else "them")
+  }
 }
 
 #' Apply flowR's linter quick fixes
 #'
-#' Applies the automatic fixes flowR attaches to some findings (currently
-#' absolute file paths, unused definitions and naming conventions) --- the same
+#' Applies the automatic fixes flowR attaches to some findings (among others
+#' absolute file paths, unused definitions, naming conventions, and the order
+#' of a notebook's cells: `notebook-cell-order` reorders the cells of an R
+#' Markdown, Quarto or Sweave file so it runs top to bottom) --- the same
 #' quick fixes the flowR VS Code extension offers. When linting **files** or a
 #' **folder**, the fixes are written back to those files in place (use
 #' `preview = TRUE` to get the fixed text without touching disk). When linting a
@@ -487,6 +548,7 @@ flowr_lint_fix <- function(code = NULL, file = NULL, folder = NULL, session = NU
       message("[flowr] applied ", res$applied, " quick fix",
               if (res$applied == 1L) "" else "es", " to the supplied code")
     }
+    .flowr_note_skipped(res$skipped)
     return(res$text)
   }
   # file/folder: group edits by their file and rewrite each in place
@@ -497,6 +559,7 @@ flowr_lint_fix <- function(code = NULL, file = NULL, folder = NULL, session = NU
   }
   byfile <- split(withfile, vapply(withfile, function(f) f$file, character(1)))
   applied <- integer(0)
+  skipped <- 0L
   previews <- character(0)
   for (path in names(byfile)) {
     # read the exact bytes (readLines + paste would drop a trailing newline) and
@@ -510,12 +573,14 @@ flowr_lint_fix <- function(code = NULL, file = NULL, folder = NULL, session = NU
       cat(res$text, file = path)
     }
     applied[[path]] <- res$applied
+    skipped <- skipped + res$skipped
   }
   if (!quiet) {
     verb <- if (isTRUE(preview)) "would apply" else "applied"
     message("[flowr] ", verb, " ", sum(applied), " quick fix",
             if (sum(applied) == 1L) "" else "es", " across ", length(applied), " file(s)")
   }
+  .flowr_note_skipped(skipped)
   # preview returns the fixed text (per file); a real run returns the counts.
   if (isTRUE(preview)) invisible(previews) else invisible(applied)
 }

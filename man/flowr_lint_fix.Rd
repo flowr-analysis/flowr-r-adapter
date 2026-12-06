@@ -42,8 +42,10 @@ input, a named integer of fixes applied per file, or --- when
 fix are left untouched.
 }
 \description{
-Applies the automatic fixes flowR attaches to some findings (currently
-absolute file paths, unused definitions and naming conventions) --- the same
+Applies the automatic fixes flowR attaches to some findings (among others
+absolute file paths, unused definitions, naming conventions, and the order
+of a notebook's cells: \code{notebook-cell-order} reorders the cells of an R
+Markdown, Quarto or Sweave file so it runs top to bottom) --- the same
 quick fixes the flowR VS Code extension offers. When linting \strong{files} or a
 \strong{folder}, the fixes are written back to those files in place (use
 \code{preview = TRUE} to get the fixed text without touching disk). When linting a

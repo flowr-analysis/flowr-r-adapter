@@ -21,6 +21,10 @@ cat(slice(code, "4@z")$code)
 # and apply flowR's quick fixes:
 flowr_lint("setwd('/tmp')\nunused <- 1")
 flowr_lint_fix(file = "analysis.R")
+
+# notebooks (R Markdown, Quarto, Jupyter, Sweave, `# %%`): does it run top to
+# bottom, in which order does it, and which cells are stale after an edit?
+flowr_notebook("analysis.Rmd", ran = c(2, 1), edited = 2)
 ```
 
 ## Installation

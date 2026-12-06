@@ -643,7 +643,7 @@ print.flowr_slice <- function(x, style = x$style %||% getOption("flowr.slice_sty
 #' @return The query results, a named list keyed by query type. Printing caps
 #'   long nested lists/vectors at a few dozen elements; the values themselves
 #'   are untouched, only the console view.
-#' @details Supported query types in flowR 2.17.9 include `dependencies`,
+#' @details Supported query types in flowR 2.17.21 include `dependencies`,
 #'   `call-context`, `dataflow`, `static-slice`, `id-map`, `normalized-ast`,
 #'   `linter`, `location-map`, `call-graph`, `absint` (abstract
 #'   interpretation, e.g. `list(type = "absint", inference = "df-shape")` for
@@ -655,9 +655,15 @@ print.flowr_slice <- function(x, style = x$style %||% getOption("flowr.slice_sty
 #'   and writes of global state: options, environment variables, the working
 #'   directory, ...), `inspect-fn-guards` (the contract each function enforces on
 #'   its arguments), and `data-columns` (the data-frame columns available at a
-#'   `"line:col"` position). Pass extra arguments by using the object form, e.g.
+#'   `"line:col"` position). Newer still: `cell-order` (in which order the cells
+#'   of a notebook run; see [flowr_notebook()] for a readable answer) and
+#'   `aliases` (which locations a variable may alias, e.g.
+#'   `list(type = "aliases", criteria = I("4@z"))`). A list argument of length
+#'   one must stay an array in the JSON, so wrap it in [I()]. Pass extra
+#'   arguments by using the object form, e.g.
 #'   `query(code, list(type = "static-slice", criteria = I("3@x")))`.
-#' @seealso [flowr_overview()], [dataflow()], [flowr_guess_versions()], [flowr_help()]
+#' @seealso [flowr_overview()], [dataflow()], [flowr_guess_versions()], [flowr_help()],
+#'   [flowr_notebook()]
 #' @inheritSection slice Analysing the current project
 #' @export
 #' @examples

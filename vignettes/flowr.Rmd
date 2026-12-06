@@ -183,6 +183,48 @@ l                          # inspect (truncated per rule)
 flowr_lint_fix(l)          # apply its quick fixes instantly (reuses l)
 ```
 
+## Notebooks: does it run top to bottom?
+
+A notebook that works in your session may not work when knitted: a cell can
+read what only a cell further down defines, or build on its own last result.
+`flowr_notebook()` checks R Markdown, Quarto, Jupyter (R kernel), Sweave and
+`# %%` notebooks cell by cell: what each cell reads and binds, which cells fail
+top to bottom and why, the orders that do run every cell, and order hazards.
+Cells are numbered from 1 and labelled with their chunk labels.
+
+```{r}
+flowr_notebook("analysis.Rmd")
+#> notebook analysis.Rmd | 3 cells  (knitr)
+#>   x does not run top to bottom: 2 cells fail
+#>   > runs in the order 2 -> 1 -> 3
+#>   1 order runs every cell (of 6 possible)
+#>
+#> cells
+#>   #  label  lines  reads  binds         
+#>   1  load   6-7    x      y             
+#>   2  setup  11-12  -      x, pkg:dplyr  
+#>   3  use    16-17  y, x   z, x          
+#> ...
+```
+
+While you work in a live session, tell it the order you ran the cells in and
+which cells you edited since: it marks each cell's result (`up to date`,
+`stale`, `edited`, `out of order`, ...) and what running each cell next would
+do --- `safe` keeps an order that runs the rest, `strands` leads into a dead
+end, `blocked` lacks something the session does not hold yet. For a Jupyter
+notebook the run history comes from the execution counts it recorded.
+
+```{r}
+flowr_notebook("analysis.Rmd", ran = c(2, 1), edited = 2)
+flowr_notebook("analysis.ipynb")              # recorded runs, automatically
+flowr_notebook(folder = "scripts/")           # which order do the scripts run in?
+```
+
+The linter knows the same: `notebook-cell-order` flags the cells and its quick
+fix reorders them, so `flowr_lint_fix(file = "analysis.Rmd")` rewrites the
+notebook into an order that runs top to bottom. `project-entry-point` does the
+same for a folder of scripts and suggests a `main.R` that sources them.
+
 ## Engines, in one paragraph
 
 `flowr` obtains flowR in several interchangeable ways --- the flowR JS+wasm
