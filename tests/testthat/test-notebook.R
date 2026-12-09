@@ -1,6 +1,6 @@
 # flowr_notebook(): the cell-order query, made readable.
 
-# A cell-order answer as flowR 2.17.21 gives it, for a three-cell notebook whose
+# A cell-order answer as flowR 2.17.22 gives it, for a three-cell notebook whose
 # first cell reads what the second binds.
 .nb_answer <- function() {
   need <- function(name, providers) list(name = name, resource = "variable", id = 1L,
